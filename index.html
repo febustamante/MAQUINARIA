@@ -196,7 +196,24 @@
       <label>Combustible cargado <span class="hint">(litros reales, si se midió)</span></label>
       <input type="number" id="pLts" inputmode="decimal" placeholder="dejar vacío si no se midió">
     </div>
-    <div class="card">
+    <!-- CHECKLIST TRACTOR (revisión diaria básica + EPP plaguicidas) -->
+    <div class="card hidden" id="chkTractor">
+      <label style="margin-top:0">A. Inspección visual antes de encender <span class="hint">(activado = C conforme · apagado = NC no conforme)</span></label>
+      <div id="tchkA"></div>
+      <label style="margin-top:16px">B. Comprobaciones al encender y antes de desplazarse</label>
+      <div id="tchkB"></div>
+      <label style="margin-top:16px">C. EPP para aplicación de plaguicidas <span class="hint">(verificar que el aplicador lo usa correctamente)</span></label>
+      <div id="tchkE"></div>
+      <div id="tchkStop" class="hidden" style="margin-top:12px;background:var(--rojo-bg);color:var(--rojo);padding:10px 12px;border-radius:7px;font-size:12px;font-weight:600">
+        NO APTO / NO AUTORIZADO. No operar el tractor ni iniciar la aplicación con puntos no conformes: informar al responsable, dejar el equipo fuera de servicio y corregir antes de usarlo.
+      </div>
+      <div id="tchkOk" style="margin-top:12px;background:var(--verde-bg);color:var(--verde);padding:10px 12px;border-radius:7px;font-size:12px;font-weight:600">APTO PARA OPERAR · EPP AUTORIZADO PARA INICIAR</div>
+      <div id="obsTchkBox" class="hidden" style="margin-top:10px">
+        <label style="color:var(--rojo)">Falla / condición detectada y acción tomada</label>
+        <textarea id="obsTchk" rows="2" placeholder="Qué punto o EPP está en mal estado, qué acción se tomó y quién es el responsable"></textarea>
+      </div>
+    </div>
+    <div class="card" id="chkGeneral">
       <label style="margin-top:0">Checklist antes de arrancar</label>
       <div class="chk-row"><span>Aceite motor</span><label class="switch"><input type="checkbox" id="c_aceite" checked onchange="revisarChecklist()"><span class="slider"></span></label></div>
       <div class="chk-row"><span>Refrigerante</span><label class="switch"><input type="checkbox" id="c_refri" checked onchange="revisarChecklist()"><span class="slider"></span></label></div>
@@ -1072,6 +1089,54 @@ function actualizarLabelParte(){
   const m=DB.paraParte.find(x=>x.maq===cod);
   const porKm=m&&m.porKm;
   document.getElementById('lblHi').innerHTML=(porKm?'Kilómetro actual':'Horómetro actual')+' <span class="hint">(el que marca al recibir la máquina)</span>';
+  const tr=!!(m&&m.tipo==='TRACTOR');
+  document.getElementById('chkTractor').classList.toggle('hidden',!tr);
+  document.getElementById('chkGeneral').classList.toggle('hidden',tr);
+  document.getElementById('obsChkBox').classList.add('hidden');
+  revisarChecklist();
+}
+/* ===== Checklist tractor: revisión diaria básica + EPP plaguicidas ===== */
+const TCHK={
+  A:[['a1','Sin fugas de combustible, aceite, refrigerante o fluido hidráulico'],
+     ['a2','Neumáticos sin cortes ni daños evidentes; presión visualmente adecuada'],
+     ['a3','Escalones, peldaños y pasamanos limpios, firmes y antideslizantes'],
+     ['a4','Asiento y cinturón de seguridad en buen estado'],
+     ['a5','Toma de fuerza (TDF/PTO) con protector instalado y en buen estado'],
+     ['a6','Protecciones de correas, ventilador y otras partes móviles instaladas'],
+     ['a7','Enganche, barra de tiro, pasadores, seguros y conexiones del implemento en buen estado'],
+     ['a8','Luces, alarma de retroceso, espejos y señalización visibles y sin daños']],
+  B:[['b1','Nivel de combustible suficiente para la labor'],
+     ['b2','Niveles de aceite de motor, refrigerante y otros fluidos revisados'],
+     ['b3','Frenos de servicio responden correctamente (prueba controlada)'],
+     ['b4','Freno de estacionamiento funciona correctamente'],
+     ['b5','Dirección responde sin anomalías evidentes'],
+     ['b6','Embrague, acelerador, cambios y mandos responden correctamente'],
+     ['b7','Bocina funciona'],
+     ['b8','Sin ruidos, vibraciones, humo u olores anormales']],
+  E:[['e1','Traje de protección química (alto volumen)'],
+     ['e2','Guantes de nitrilo resistentes al producto'],
+     ['e3','Botas o calzado impermeable resistente a químicos'],
+     ['e4','Antiparras cerradas y ajustadas'],
+     ['e5','Mascarilla medio rostro'],
+     ['e6','Filtros 3M 6003 gases y vapores (etiqueta amarilla), vigentes'],
+     ['e7','Gorro de seguridad'],
+     ['e8','Fonos auditivos']]
+};
+(function(){
+  Object.keys(TCHK).forEach(s=>{
+    document.getElementById('tchk'+s).innerHTML=TCHK[s].map(([id,t])=>
+      `<div class="chk-row"><span>${t}</span><label class="switch"><input type="checkbox" id="t_${id}" checked onchange="revisarChecklist()"><span class="slider"></span></label></div>`).join('');
+  });
+})();
+function tchkMalos(){
+  const out=[];
+  Object.keys(TCHK).forEach(s=>TCHK[s].forEach(([id,t])=>{const el=document.getElementById('t_'+id);if(el&&!el.checked)out.push(t);}));
+  return out;
+}
+function tchkOk(id){const el=document.getElementById('t_'+id);return !el||el.checked;}
+function esTractorSel(){
+  const m=DB.paraParte.find(x=>x.maq===document.getElementById('pMaq').value);
+  return !!(m&&m.tipo==='TRACTOR');
 }
 document.getElementById('pMaq').onchange=actualizarLabelParte;
 actualizarLabelParte();
@@ -1112,10 +1177,22 @@ document.getElementById('btnGuardar').onclick=async()=>{
   }
   if(falla&&!desc){msg.className='msg err';msg.textContent='Describe la falla antes de guardar';return;}
 
-  const chk={aceite:c_aceite.checked,refri:c_refri.checked,hidr:c_hidr.checked,neum:c_neum.checked,fugas:c_fugas.checked,engrase:c_engrase.checked,
-    agua:c_agua.checked,frenos:c_frenos.checked,direccion:c_direccion.checked,cardan:c_cardan.checked,luces:c_luces.checked};
-  const hayMaloChk=Object.values(chk).some(v=>!v);
-  const obsChk=document.getElementById('obsChk').value.trim();
+  const esTr=esTractorSel();
+  let chk, obsChk;
+  if(esTr){
+    // checklist tractor (Word): se resume en las columnas existentes; el detalle de puntos NC va en la observación
+    chk={aceite:tchkOk('b2'),refri:tchkOk('b2'),hidr:tchkOk('a1'),neum:tchkOk('a2'),fugas:tchkOk('a1'),engrase:true,
+      agua:true,frenos:tchkOk('b3')&&tchkOk('b4'),direccion:tchkOk('b5'),cardan:tchkOk('a5'),luces:tchkOk('a8')};
+    const malos=tchkMalos();
+    const extra=document.getElementById('obsTchk').value.trim();
+    obsChk=malos.length?('NO CONFORME: '+malos.join('; ')+(extra?' — '+extra:'')):'';
+    if(malos.length && !extra){msg.className='msg err';msg.textContent='Hay puntos no conformes: describe la falla y la acción tomada.';return;}
+  }else{
+    chk={aceite:c_aceite.checked,refri:c_refri.checked,hidr:c_hidr.checked,neum:c_neum.checked,fugas:c_fugas.checked,engrase:c_engrase.checked,
+      agua:c_agua.checked,frenos:c_frenos.checked,direccion:c_direccion.checked,cardan:c_cardan.checked,luces:c_luces.checked};
+    obsChk=document.getElementById('obsChk').value.trim();
+  }
+  const hayMaloChk=esTr?tchkMalos().length>0:Object.values(chk).some(v=>!v);
   if(hayMaloChk && !obsChk){msg.className='msg err';msg.textContent='Hay ítems del checklist en mal estado: escribe la observación.';return;}
   msg.className='msg';msg.textContent='Guardando...';
   let nuevoId=Date.now();
@@ -1136,7 +1213,7 @@ document.getElementById('btnGuardar').onclick=async()=>{
   // enviar alerta por correo si hay falla o checklist en mal estado
   if(falla || hayMaloChk){
     const nombresChk={aceite:'Aceite motor',refri:'Refrigerante',hidr:'Hidráulico',neum:'Neumáticos',fugas:'Fugas',engrase:'Engrase',agua:'Nivel de agua',frenos:'Frenos',direccion:'Dirección',cardan:'Cardán',luces:'Luces'};
-    const itemsMalos=Object.keys(chk).filter(k=>!chk[k]).map(k=>nombresChk[k]||k).join(', ');
+    const itemsMalos=esTr?'Checklist tractor / EPP':Object.keys(chk).filter(k=>!chk[k]).map(k=>nombresChk[k]||k).join(', ');
     const mq=DB.maquinas.find(x=>x.maq===maq);
     const nombreMaq=mq?(maq+' · '+mq.resp):maq;
     fetch(SB_URL+'/functions/v1/alerta-falla',{
@@ -1154,6 +1231,9 @@ document.getElementById('btnGuardar').onclick=async()=>{
   ['pHi','pLts','pDesc','pOper'].forEach(id=>document.getElementById(id).value='');
   ['c_aceite','c_refri','c_hidr','c_neum','c_fugas','c_engrase','c_agua','c_frenos','c_direccion','c_cardan','c_luces'].forEach(id=>document.getElementById(id).checked=true);
   document.getElementById('obsChk').value='';document.getElementById('obsChkBox').classList.add('hidden');
+  document.getElementById('obsTchk').value='';
+  Object.keys(TCHK).forEach(s=>TCHK[s].forEach(([id])=>document.getElementById('t_'+id).checked=true));
+  revisarChecklist();
   document.getElementById('pFalla').checked=false;document.getElementById('fallaBox').classList.add('hidden');
   document.getElementById('fotoPrev').style.display='none';document.getElementById('fotoInfo').textContent='';fotoData=null;
   renderRegistroHoy();
@@ -1165,8 +1245,12 @@ function revisarChecklist(){
   const ids=['c_aceite','c_refri','c_hidr','c_neum','c_fugas','c_engrase','c_agua','c_frenos','c_direccion','c_cardan','c_luces'];
   const hayMalo=ids.some(id=>{const el=document.getElementById(id);return el&&!el.checked;});
   const box=document.getElementById('obsChkBox');
-  if(hayMalo)box.classList.remove('hidden');
-  else box.classList.add('hidden');
+  const tr=esTractorSel();
+  box.classList.toggle('hidden',!(hayMalo&&!tr));
+  const malosT=tr?tchkMalos().length>0:false;
+  document.getElementById('obsTchkBox').classList.toggle('hidden',!malosT);
+  document.getElementById('tchkStop').classList.toggle('hidden',!malosT);
+  document.getElementById('tchkOk').classList.toggle('hidden',malosT);
 }
 
 /* ===== MARCAR SIN USO desde el parte diario (operador) ===== */
