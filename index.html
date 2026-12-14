@@ -190,7 +190,7 @@
       <label>Operador</label>
       <select id="pOper"><option value="">— Selecciona operador —</option></select>
       <div>
-        <label id="lblHi">Horómetro actual <span class="hint">(el que marca al recibir la máquina)</span></label>
+        <label id="lblHi">Horómetro actual <span class="hint">(opcional · el que marca al recibir la máquina)</span></label>
         <input type="number" id="pHi" inputmode="decimal" placeholder="0">
       </div>
       <label>Combustible cargado <span class="hint">(litros reales, si se midió)</span></label>
@@ -1088,7 +1088,7 @@ function actualizarLabelParte(){
   const cod=document.getElementById('pMaq').value;
   const m=DB.paraParte.find(x=>x.maq===cod);
   const porKm=m&&m.porKm;
-  document.getElementById('lblHi').innerHTML=(porKm?'Kilómetro actual':'Horómetro actual')+' <span class="hint">(el que marca al recibir la máquina)</span>';
+  document.getElementById('lblHi').innerHTML=(porKm?'Kilómetro actual':'Horómetro actual')+' <span class="hint">(opcional · el que marca al recibir la máquina)</span>';
   const tr=!!(m&&m.tipo==='TRACTOR');
   document.getElementById('chkTractor').classList.toggle('hidden',!tr);
   document.getElementById('chkGeneral').classList.toggle('hidden',tr);
@@ -1160,7 +1160,8 @@ document.getElementById('pFoto').onchange=e=>{
 document.getElementById('btnGuardar').onclick=async()=>{
   const msg=document.getElementById('msgParte');
   const maq=document.getElementById('pMaq').value, oper=document.getElementById('pOper').value.trim();
-  const hi=parseFloat(document.getElementById('pHi').value);
+  const hiRaw=parseFloat(document.getElementById('pHi').value);
+  const hi=isNaN(hiRaw)?null:hiRaw;   // horómetro opcional
   const ltsRaw=document.getElementById('pLts').value.trim();
   const lts=ltsRaw===''?null:parseFloat(ltsRaw);
   const falla=document.getElementById('pFalla').checked, desc=document.getElementById('pDesc').value.trim();
@@ -1168,9 +1169,8 @@ document.getElementById('btnGuardar').onclick=async()=>{
   const unidad=esKm?'km':'h';
   if(!maq){msg.className='msg err';msg.textContent='Elige una máquina';return;}
   if(!oper){msg.className='msg err';msg.textContent='Indica el operador';return;}
-  if(isNaN(hi)){msg.className='msg err';msg.textContent='Ingresa el '+(esKm?'kilometraje':'horómetro')+' actual';return;}
   const ultHoro=horometroActual(maq);
-  if(ultHoro!==null && hi<ultHoro){
+  if(!isNaN(hi) && ultHoro!==null && hi<ultHoro){
     msg.className='msg err';
     msg.textContent='El '+(esKm?'kilometraje':'horómetro')+' ('+fmt(hi)+' '+unidad+') es menor al último registrado de '+maq+' ('+fmt(ultHoro)+' '+unidad+'). Revisa el dato.';
     return;
@@ -1346,13 +1346,13 @@ function editarParte(id){
 async function guardarEdicionParte(){
   if(!parteEditando)return;
   const p=DB.partes.find(x=>String(x.id)===String(parteEditando));
-  const hi=parseFloat(document.getElementById('epHi').value);
+  const hiRaw=parseFloat(document.getElementById('epHi').value);
+  const hi=isNaN(hiRaw)?null:hiRaw;   // opcional
   const ltsRaw=document.getElementById('epLts').value.trim();
   const lts=ltsRaw===''?null:parseFloat(ltsRaw);
   const oper=document.getElementById('epOper').value.trim();
   const falla=document.getElementById('epFalla').checked;
   const desc=document.getElementById('epDesc').value.trim();
-  if(isNaN(hi)){alert('Ingresa el horómetro/km al recibir');return;}
   if(sb){
     const {error}=await sb.from('maq_partes').update({
       horo_inicio:hi, litros:lts, operador:oper,
