@@ -1221,7 +1221,7 @@ document.getElementById('btnGuardar').onclick=async()=>{
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
         maquina:nombreMaq, operador:oper, fecha:hoyISO(),
-        falla:falla?desc:'', checklist:hayMaloChk?(itemsMalos+(obsChk?' — '+obsChk:'')):''
+        falla:falla?desc:'', checklist:hayMaloChk?(esTr?obsChk.replace('NO CONFORME: ','Puntos no conformes: '):(itemsMalos+(obsChk?' — '+obsChk:''))):''
       })
     }).then(r=>r.json()).then(d=>console.log('alerta enviada:',d)).catch(e=>console.warn('no se pudo enviar alerta:',e));
   }
