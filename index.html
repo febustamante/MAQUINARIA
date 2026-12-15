@@ -189,6 +189,13 @@
       <select id="pMaq"></select>
       <label>Operador</label>
       <select id="pOper"><option value="">— Selecciona operador —</option></select>
+      <label>Quién reporta</label>
+      <select id="pReporta">
+        <option value="">— Selecciona quién hace el reporte —</option>
+        <option>Hector Caballero</option>
+        <option>Jose Piñaleo</option>
+        <option>Eduardo Quilodran</option>
+      </select>
       <div>
         <label id="lblHi">Horómetro actual <span class="hint">(opcional · el que marca al recibir la máquina)</span></label>
         <input type="number" id="pHi" inputmode="decimal" placeholder="0">
@@ -542,7 +549,7 @@ async function cargarPartesSupabase(){
     if(error){console.warn('Error leyendo maq_partes:',error.message);return false;}
     if(!data) return false;
     DB.partes=data.map(p=>({
-      id:p.id, maq:p.maq, fecha:p.fecha, operador:p.operador,
+      id:p.id, maq:p.maq, fecha:p.fecha, operador:p.operador, reporta:p.reporta||null,
       creado:p.created_at||p.creado_en||null,
       hi:p.horo_inicio!=null?Number(p.horo_inicio):null,
       ht:p.horo_termino!=null?Number(p.horo_termino):null,
@@ -1169,6 +1176,8 @@ document.getElementById('btnGuardar').onclick=async()=>{
   const unidad=esKm?'km':'h';
   if(!maq){msg.className='msg err';msg.textContent='Elige una máquina';return;}
   if(!oper){msg.className='msg err';msg.textContent='Indica el operador';return;}
+  const reporta=document.getElementById('pReporta').value;
+  if(!reporta){msg.className='msg err';msg.textContent='Indica quién hace el reporte';return;}
   const ultHoro=horometroActual(maq);
   if(!isNaN(hi) && ultHoro!==null && hi<ultHoro){
     msg.className='msg err';
@@ -1198,7 +1207,7 @@ document.getElementById('btnGuardar').onclick=async()=>{
   let nuevoId=Date.now();
   if(sb){
     const {data,error}=await sb.from('maq_partes').insert({
-      maq:maq, fecha:hoyISO(), operador:oper, horo_inicio:hi, horo_termino:null, litros:lts,
+      maq:maq, fecha:hoyISO(), operador:oper, reporta:reporta, horo_inicio:hi, horo_termino:null, litros:lts,
       chk_aceite:chk.aceite, chk_refri:chk.refri, chk_hidr:chk.hidr, chk_neum:chk.neum, chk_fugas:chk.fugas, chk_engrase:chk.engrase,
       chk_agua:chk.agua, chk_frenos:chk.frenos, chk_direccion:chk.direccion, chk_cardan:chk.cardan, chk_luces:chk.luces,
       obs_checklist:hayMaloChk?obsChk:null,
@@ -1207,7 +1216,7 @@ document.getElementById('btnGuardar').onclick=async()=>{
     if(error){msg.className='msg err';msg.textContent='Error al guardar: '+error.message;return;}
     if(data)nuevoId=data.id;
   }
-  DB.partes.unshift({id:nuevoId,fecha:hoyISO(),creado:new Date().toISOString(),operador:oper,maq:maq,hi:hi,ht:null,lts:lts,
+  DB.partes.unshift({id:nuevoId,fecha:hoyISO(),creado:new Date().toISOString(),operador:oper,reporta:reporta,maq:maq,hi:hi,ht:null,lts:lts,
     chk:chk, obs_checklist:hayMaloChk?obsChk:null, falla:falla,desc:falla?desc:null,foto:falla?fotoData:null});
 
   // enviar alerta por correo si hay falla o checklist en mal estado
@@ -1220,7 +1229,7 @@ document.getElementById('btnGuardar').onclick=async()=>{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
-        maquina:nombreMaq, operador:oper, fecha:hoyISO(),
+        maquina:nombreMaq, operador:oper+' (reporta: '+reporta+')', fecha:hoyISO(),
         falla:falla?desc:'', checklist:hayMaloChk?(esTr?obsChk.replace('NO CONFORME: ','Puntos no conformes: '):(itemsMalos+(obsChk?' — '+obsChk:''))):''
       })
     }).then(r=>r.json()).then(d=>console.log('alerta enviada:',d)).catch(e=>console.warn('no se pudo enviar alerta:',e));
@@ -1231,7 +1240,7 @@ document.getElementById('btnGuardar').onclick=async()=>{
   ['pHi','pLts','pDesc','pOper'].forEach(id=>document.getElementById(id).value='');
   ['c_aceite','c_refri','c_hidr','c_neum','c_fugas','c_engrase','c_agua','c_frenos','c_direccion','c_cardan','c_luces'].forEach(id=>document.getElementById(id).checked=true);
   document.getElementById('obsChk').value='';document.getElementById('obsChkBox').classList.add('hidden');
-  document.getElementById('obsTchk').value='';
+  document.getElementById('obsTchk').value='';document.getElementById('pReporta').value='';
   Object.keys(TCHK).forEach(s=>TCHK[s].forEach(([id])=>document.getElementById('t_'+id).checked=true));
   revisarChecklist();
   document.getElementById('pFalla').checked=false;document.getElementById('fallaBox').classList.add('hidden');
